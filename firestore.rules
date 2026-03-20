@@ -1,0 +1,152 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: clients
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required) - The ID of the user who owns this client.
+    //   - name: string (required, < 100 chars) - The name of the client.
+    //   - brandGuidelines: string (optional, < 5000 chars) - Brand guidelines.
+    //   - isActive: boolean (required) - Whether the client is currently active.
+    //   - createdAt: string (required) - ISO 8601 date string.
+    //
+    // Collection: artworks
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required) - The ID of the user who generated the artwork.
+    //   - clientId: string (optional, < 100 chars) - The ID of the client.
+    //   - imageUrl: string (required, < 1000000 chars) - The URL or base64 data of the generated image.
+    //   - prompt: string (required, < 5000 chars) - The original prompt.
+    //   - hyperprompt: string (optional, < 10000 chars) - The enriched cinematic hyperprompt.
+    //   - status: string (required, enum: pending, approved, refined) - The status of the artwork.
+    //   - feedback: string (optional, < 5000 chars) - Feedback or refinement instructions.
+    //   - createdAt: string (required) - ISO 8601 date string.
+    //
+    // Collection: learning_insights
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required) - The ID of the user.
+    //   - clientId: string (optional, < 100 chars) - The ID of the client.
+    //   - insight: string (required, < 5000 chars) - The extracted learning insight.
+    //   - createdAt: string (required) - ISO 8601 date string.
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function uidUnchanged() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalStringOrNull(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == null ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // Domain Validators
+
+    function isValidClient() {
+      return hasRequiredFields(['userId', 'name', 'isActive', 'createdAt']) &&
+             validStringLength('userId', 1, 100) &&
+             validStringLength('name', 1, 100) &&
+             isValidOptionalString('brandGuidelines', 0, 100000) &&
+             isValidOptionalStringOrNull('logoSrc', 0, 5000000) &&
+             isValidOptionalStringOrNull('backgroundSrc', 0, 5000000) &&
+             isValidOptionalStringOrNull('characterSrc', 0, 5000) &&
+             (!('fonts' in request.resource.data) || request.resource.data.fonts == null || (request.resource.data.fonts is list && request.resource.data.fonts.size() <= 10)) &&
+             (!('elementPresets' in request.resource.data) || request.resource.data.elementPresets == null || (request.resource.data.elementPresets is list && request.resource.data.elementPresets.size() <= 50)) &&
+             (!('typographyPresets' in request.resource.data) || request.resource.data.typographyPresets == null || (request.resource.data.typographyPresets is list && request.resource.data.typographyPresets.size() <= 20)) &&
+             request.resource.data.isActive is bool &&
+             isValidDateString(request.resource.data.createdAt);
+    }
+
+    function isValidArtwork() {
+      return hasRequiredFields(['userId', 'imageUrl', 'prompt', 'status', 'createdAt']) &&
+             validStringLength('userId', 1, 100) &&
+             isValidOptionalStringOrNull('clientId', 0, 100) &&
+             validStringLength('imageUrl', 1, 5000000) &&
+             validStringLength('prompt', 1, 100000) &&
+             isValidOptionalString('hyperprompt', 0, 100000) &&
+             request.resource.data.status in ['pending', 'approved', 'refined', 'rejected'] &&
+             isValidOptionalString('feedback', 0, 100000) &&
+             isValidDateString(request.resource.data.createdAt);
+    }
+
+    function isValidLearningInsight() {
+      return hasRequiredFields(['userId', 'insight', 'createdAt']) &&
+             validStringLength('userId', 1, 100) &&
+             isValidOptionalStringOrNull('clientId', 0, 100) &&
+             validStringLength('insight', 1, 100000) &&
+             isValidDateString(request.resource.data.createdAt);
+    }
+
+    // Rules
+
+    match /clients/{clientId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidClient() && uidUnchanged();
+      allow update: if isDocOwner() && isValidClient() && uidNotModified();
+      allow delete: if isDocOwner();
+    }
+
+    match /artworks/{artworkId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidArtwork() && uidUnchanged();
+      allow update: if isDocOwner() && isValidArtwork() && uidNotModified();
+      allow delete: if isDocOwner();
+    }
+
+    match /learning_insights/{insightId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidLearningInsight() && uidUnchanged();
+      allow update: if isDocOwner() && isValidLearningInsight() && uidNotModified();
+      allow delete: if isDocOwner();
+    }
+  }
+}

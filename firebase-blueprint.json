@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Client",
+      "description": "Represents a client profile with brand guidelines.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who owns this client."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the client."
+        },
+        "brandGuidelines": {
+          "type": "string",
+          "description": "Brand guidelines and preferences for the client."
+        },
+        "logoSrc": {
+          "type": "string",
+          "description": "Base64 encoded logo image."
+        },
+        "backgroundSrc": {
+          "type": "string",
+          "description": "Base64 encoded background image."
+        },
+        "fonts": {
+          "type": "array",
+          "description": "Array of custom fonts for the client.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "data": { "type": "string", "description": "Base64 encoded font data." }
+            },
+            "required": ["name", "data"]
+          }
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the client is currently active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the client was created."
+        }
+      },
+      "required": ["userId", "name", "isActive", "createdAt"]
+    },
+    "Artwork": {
+      "title": "Artwork",
+      "description": "Represents a generated artwork.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who generated the artwork."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "The ID of the client this artwork belongs to (optional)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "The URL or base64 data of the generated image."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "The original prompt used to generate the image."
+        },
+        "hyperprompt": {
+          "type": "string",
+          "description": "The enriched cinematic hyperprompt used."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "refined"],
+          "description": "The status of the artwork."
+        },
+        "feedback": {
+          "type": "string",
+          "description": "Feedback or refinement instructions provided by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the artwork was generated."
+        }
+      },
+      "required": ["userId", "imageUrl", "prompt", "status", "createdAt"]
+    },
+    "LearningInsight": {
+      "title": "Learning Insight",
+      "description": "Insights extracted from approved artworks to improve future generations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "The ID of the client this insight belongs to."
+        },
+        "insight": {
+          "type": "string",
+          "description": "The extracted learning insight."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the insight was created."
+        }
+      },
+      "required": ["userId", "insight", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": {
+        "$ref": "#/entities/Client"
+      },
+      "description": "Collection of clients."
+    },
+    "/artworks/{artworkId}": {
+      "schema": {
+        "$ref": "#/entities/Artwork"
+      },
+      "description": "Collection of generated artworks."
+    },
+    "/learning_insights/{insightId}": {
+      "schema": {
+        "$ref": "#/entities/LearningInsight"
+      },
+      "description": "Collection of learning insights."
+    }
+  }
+}
